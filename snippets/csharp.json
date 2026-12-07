@@ -1,0 +1,17 @@
+{
+  "Server only": {
+    "prefix": "sbox-server",
+    "body": ["#if SERVER", "$0", "#endif"],
+    "description": "Code compiled only into the s&box server assembly"
+  },
+  "Client only": {
+    "prefix": "sbox-client",
+    "body": ["#if CLIENT", "$0", "#endif"],
+    "description": "Code compiled only into the s&box client assembly"
+  },
+  "Server and client split": {
+    "prefix": "sbox-split",
+    "body": ["#if SERVER", "$1", "#else", "$0", "#endif"],
+    "description": "Server branch, with the client code in #else"
+  }
+}
