@@ -1,0 +1,15 @@
+src/**
+test/**
+out/src/**
+out/test/**
+**/*.map
+**/*.ts
+**/*.vsix
+esbuild.mjs
+media/write-icon.mjs
+tsconfig.json
+.gitignore
+.vscode/**
+.github/**
+node_modules/**
+**/.git/**

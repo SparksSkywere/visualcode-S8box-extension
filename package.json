@@ -1,0 +1,317 @@
+{
+  "name": "s8box-support",
+  "displayName": "S&box Support",
+  "description": "Define constants, file directives, and assembly references for S&box scripts.",
+  "version": "0.1.0",
+  "publisher": "sparks",
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SparksSkywere/visualcode-S8box-extension.git"
+  },
+  "bugs": {
+    "url": "https://github.com/SparksSkywere/visualcode-S8box-extension/issues"
+  },
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "keywords": [
+    "s&box",
+    "sbox",
+    "sandbox",
+    "facepunch"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onLanguage:csharp",
+    "workspaceContains:**/.sbproj",
+    "workspaceContains:**/*.sbproj"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "json",
+        "filenames": [".sbproj"],
+        "extensions": [".sbproj"],
+        "aliases": ["S&box Project"]
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": [
+          ".sbproj",
+          "*.sbproj",
+          "**/.sbproj",
+          "**/*.sbproj"
+        ],
+        "url": "./schema/sbproj.schema.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "csharp",
+        "path": "./snippets/csharp.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "s8box.refresh",
+        "title": "Refresh Projects",
+        "icon": "$(refresh)",
+        "category": "S&box"
+      },
+      {
+        "command": "s8box.setCompilePass",
+        "title": "Select Compile Pass",
+        "icon": "$(list-selection)",
+        "category": "S&box"
+      },
+      {
+        "command": "s8box.addDefine",
+        "title": "Add Define Constant",
+        "icon": "$(add)",
+        "category": "S&box"
+      },
+      {
+        "command": "s8box.removeDefine",
+        "title": "Remove Define Constant",
+        "icon": "$(trash)",
+        "category": "S&box"
+      },
+      {
+        "command": "s8box.addReplacementDirective",
+        "title": "Add File Directive",
+        "icon": "$(add)",
+        "category": "S&box"
+      },
+      {
+        "command": "s8box.removeReplacementDirective",
+        "title": "Remove File Directive",
+        "icon": "$(trash)",
+        "category": "S&box"
+      },
+      {
+        "command": "s8box.addServerClientDirectives",
+        "title": "Add Server and Client File Directives",
+        "icon": "$(files)",
+        "category": "S&box"
+      },
+      {
+        "command": "s8box.addAssemblyReference",
+        "title": "Add Assembly Reference",
+        "icon": "$(add)",
+        "category": "S&box"
+      },
+      {
+        "command": "s8box.addAssemblyReferenceFromFile",
+        "title": "Add Assembly Reference from DLL",
+        "icon": "$(file-binary)",
+        "category": "S&box"
+      },
+      {
+        "command": "s8box.removeAssemblyReference",
+        "title": "Remove Assembly Reference",
+        "icon": "$(trash)",
+        "category": "S&box"
+      },
+      {
+        "command": "s8box.wrapSelection",
+        "title": "Wrap Selection in Directive",
+        "icon": "$(symbol-number)",
+        "category": "S&box"
+      },
+      {
+        "command": "s8box.revealInSbproj",
+        "title": "Open in .sbproj",
+        "icon": "$(go-to-file)",
+        "category": "S&box"
+      },
+      {
+        "command": "s8box.setManagedDirectory",
+        "title": "Set Managed Assemblies Folder",
+        "icon": "$(folder-library)",
+        "category": "S&box"
+      },
+      {
+        "command": "s8box.updateGeneratedProjects",
+        "title": "Update Generated Projects for IntelliSense",
+        "icon": "$(sync)",
+        "category": "S&box"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "s8box",
+          "title": "S&box",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "s8box": [
+        {
+          "id": "s8box.projects",
+          "name": "Directives and References"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "s8box.projects",
+        "when": "s8box.loaded && !s8box.hasProject",
+        "contents": "No `.sbproj` file in this workspace.\nS&box stores define constants, file directives, and assembly references in that file."
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "s8box.addDefine",
+          "when": "view == s8box.projects",
+          "group": "navigation@1"
+        },
+        {
+          "command": "s8box.setCompilePass",
+          "when": "view == s8box.projects",
+          "group": "navigation@2"
+        },
+        {
+          "command": "s8box.refresh",
+          "when": "view == s8box.projects",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "s8box.addDefine",
+          "when": "view == s8box.projects && viewItem == defineGroup",
+          "group": "inline"
+        },
+        {
+          "command": "s8box.addReplacementDirective",
+          "when": "view == s8box.projects && viewItem == replacementGroup",
+          "group": "inline"
+        },
+        {
+          "command": "s8box.addAssemblyReference",
+          "when": "view == s8box.projects && viewItem == assemblyGroup",
+          "group": "inline"
+        },
+        {
+          "command": "s8box.removeDefine",
+          "when": "view == s8box.projects && viewItem == define",
+          "group": "inline"
+        },
+        {
+          "command": "s8box.removeReplacementDirective",
+          "when": "view == s8box.projects && viewItem == replacement",
+          "group": "inline"
+        },
+        {
+          "command": "s8box.removeAssemblyReference",
+          "when": "view == s8box.projects && viewItem == assembly",
+          "group": "inline"
+        },
+        {
+          "command": "s8box.revealInSbproj",
+          "when": "view == s8box.projects && viewItem =~ /^(project|define|assembly|replacement)$/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "s8box.addServerClientDirectives",
+          "when": "view == s8box.projects && viewItem == replacementGroup",
+          "group": "1_modify@1"
+        },
+        {
+          "command": "s8box.addAssemblyReferenceFromFile",
+          "when": "view == s8box.projects && viewItem == assemblyGroup",
+          "group": "1_modify@1"
+        },
+        {
+          "command": "s8box.updateGeneratedProjects",
+          "when": "view == s8box.projects && viewItem == project",
+          "group": "1_modify@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "s8box.wrapSelection",
+          "when": "resourceExtname == .cs",
+          "group": "s8box@1"
+        },
+        {
+          "command": "s8box.addReplacementDirective",
+          "when": "resourceExtname == .cs",
+          "group": "s8box@2"
+        },
+        {
+          "command": "s8box.addDefine",
+          "when": "resourceExtname == .sbproj || resourceFilename == .sbproj",
+          "group": "s8box@1"
+        },
+        {
+          "command": "s8box.addReplacementDirective",
+          "when": "resourceExtname == .sbproj || resourceFilename == .sbproj",
+          "group": "s8box@2"
+        },
+        {
+          "command": "s8box.addAssemblyReference",
+          "when": "resourceExtname == .sbproj || resourceFilename == .sbproj",
+          "group": "s8box@3"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "s8box.wrapSelection",
+          "when": "editorLangId == csharp",
+          "group": "s8box@1"
+        },
+        {
+          "command": "s8box.addReplacementDirective",
+          "when": "editorLangId == csharp",
+          "group": "s8box@2"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "S&box Support",
+      "properties": {
+        "s8box.highlightInactiveRegions": {
+          "type": "boolean",
+          "default": true,
+          "description": "Tint C# lines that the selected server or client compile pass leaves out."
+        },
+        "s8box.managedDirectory": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Folder of engine assemblies, usually `sbox/bin/managed`. Used to check names such as `Sandbox.Menu` and to write HintPaths for IntelliSense. Leave empty to auto-detect."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc -p ./ --noEmit",
+    "test": "tsc -p ./ && node --test out/test/*.js",
+    "package": "npm test && vsce package --no-dependencies",
+    "publish": "npm test && vsce publish --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  },
+  "dependencies": {
+    "jsonc-parser": "^3.3.1"
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://s8box-support.local/sbproj.schema.json",
+  "title": "S&box project",
+  "description": "An s&box .sbproj file. Define constants, file directives, and assembly references live under Metadata.Compiler.",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "Title": { "type": "string" },
+    "Type": {
+      "type": "string",
+      "description": "Package type, such as game, library, or menu."
+    },
+    "Org": { "type": "string" },
+    "Ident": { "type": "string" },
+    "Schema": { "type": "integer" },
+    "PackageReferences": {
+      "type": "array",
+      "items": {},
+      "description": "References to other s&box packages. These are not assembly references."
+    },
+    "Metadata": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "Compiler": { "$ref": "#/definitions/compiler" }
+      }
+    },
+    "Compiler": { "$ref": "#/definitions/compiler" }
+  },
+  "definitions": {
+    "compiler": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Sandbox.Compiler.Configuration. The s&box editor reads this when it compiles.",
+      "properties": {
+        "RootNamespace": {
+          "type": "string",
+          "description": "Root namespace for generated code."
+        },
+        "DefineConstants": {
+          "type": "string",
+          "description": "Semicolon-separated preprocessor symbols defined for every compile. SERVER and CLIENT are supplied per pass; putting them here defines them for both the server and the client."
+        },
+        "NoWarn": { "type": "string" },
+        "WarningsAsErrors": { "type": "string" },
+        "TreatWarningsAsErrors": { "type": "boolean" },
+        "Nullables": { "type": "boolean" },
+        "Whitelist": {
+          "type": "boolean",
+          "description": "When true, the package stays sandboxed and can be published. Assembly references are then limited to Sandbox.* and Facepunch.*. Set false for standalone or tool projects that reference other assemblies."
+        },
+        "Unsafe": {
+          "type": "boolean",
+          "description": "Compile with /unsafe. The package cannot be published."
+        },
+        "ReleaseMode": {
+          "type": "string",
+          "description": "Local release mode. Published games are built in release mode."
+        },
+        "AssemblyReferences": {
+          "type": "array",
+          "description": "References to non-package assemblies, by assembly name or by path without the .dll extension.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ReplacementDirectives": {
+          "type": "object",
+          "description": "Maps a filename suffix to a preprocessor symbol. Matching files are wrapped in #if SYMBOL. The usual entry is \".Server.cs\": \"SERVER\".",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "IgnoreFolders": {
+          "type": "array",
+          "description": "Folders skipped when the compiler walks the project. editor and unittest are typical.",
+          "items": { "type": "string" }
+        },
+        "DistinctAssemblyReferences": {
+          "type": "array",
+          "description": "Computed by the compiler. Editing this list has no effect; use AssemblyReferences.",
+          "deprecated": true,
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}
