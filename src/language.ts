@@ -1,3 +1,4 @@
+// Completion runs on # only. Other triggers stay with the C# extension.
 import * as path from "path";
 import * as vscode from "vscode";
 import { inactiveLineSpans } from "./lib/preprocessor";
@@ -11,7 +12,7 @@ import {
 import type { PassState } from "./passState";
 import type { ProjectIndex } from "./projectIndex";
 
-const TRIGGER_CHARACTERS = ["#", " ", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_".split("")];
+const TRIGGER_CHARACTERS = ["#"];
 
 export class LanguageFeatures implements vscode.Disposable {
   private readonly inactive: vscode.TextEditorDecorationType;
@@ -42,8 +43,12 @@ export class LanguageFeatures implements vscode.Disposable {
     this.subscriptions.push(passes.onDidChange(() => this.refresh()));
     this.subscriptions.push(vscode.window.onDidChangeVisibleTextEditors(() => this.refreshDecorations()));
     this.subscriptions.push(vscode.workspace.onDidChangeTextDocument((event) => {
-      if (event.document.languageId === "csharp") {
-        this.refreshDecorations();
+      if (event.document.languageId !== "csharp") {
+        return;
+      }
+      const editor = vscode.window.visibleTextEditors.find((item) => item.document === event.document);
+      if (editor) {
+        this.decorate(editor);
       }
     }));
     this.subscriptions.push(vscode.workspace.onDidChangeConfiguration((event) => {
@@ -51,7 +56,6 @@ export class LanguageFeatures implements vscode.Disposable {
         this.refreshDecorations();
       }
     }));
-    this.refreshDecorations();
   }
 
   refresh(): void {
@@ -188,9 +192,7 @@ class CodeLensSource implements vscode.CodeLensProvider, vscode.Disposable {
       ignoredFolder: match.ignoredFolder,
       wraps: match.matches,
     });
-    const tooltip = match.ignoredFolder
-      ? `Ignored because '${match.ignoredFolder}' is in IgnoreFolders.`
-      : "Click to choose the server compile, the client compile, or all branches.";
+    const tooltip = "Compile pass";
     return [new vscode.CodeLens(new vscode.Range(0, 0, 0, 0), {
       title,
       command: "s8box.setCompilePass",

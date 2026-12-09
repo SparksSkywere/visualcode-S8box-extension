@@ -2,7 +2,7 @@
   "name": "s8box-support",
   "displayName": "S&box Support",
   "description": "Define constants, file directives, and assembly references for S&box scripts.",
-  "version": "0.1.0",
+  "version": "0.1.9",
   "publisher": "sparks",
   "license": "GPL-3.0-only",
   "repository": {
@@ -12,7 +12,7 @@
   "bugs": {
     "url": "https://github.com/SparksSkywere/visualcode-S8box-extension/issues"
   },
-  "icon": "media/icon.png",
+  "icon": "assets/logo.png",
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -28,8 +28,6 @@
   ],
   "main": "./out/extension.js",
   "activationEvents": [
-    "onStartupFinished",
-    "onLanguage:csharp",
     "workspaceContains:**/.sbproj",
     "workspaceContains:**/*.sbproj"
   ],
@@ -286,6 +284,16 @@
           "type": "boolean",
           "default": true,
           "description": "Tint C# lines that the selected server or client compile pass leaves out."
+        },
+        "s8box.keepScriptsInCsharpProject": {
+          "type": "boolean",
+          "default": true,
+          "description": "Keep s&box scripts in the game .csproj so the C# extension provides Go to Definition, Find All References, and library navigation. Turns off file-based programs in this workspace."
+        },
+        "s8box.suppressNamespaceMismatch": {
+          "type": "boolean",
+          "default": true,
+          "description": "Turn off IDE0130 (namespace does not match folder structure) in each s&box project. s&box sets RootNamespace to Sandbox, and game scripts use their own namespaces."
         },
         "s8box.managedDirectory": {
           "type": "string",

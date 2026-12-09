@@ -97,7 +97,7 @@ test("code lens reports an excluded server file on the client pass", () => {
     pass: "client",
     defines: ["SANDBOX"],
     wraps: [{ pattern: ".Server.cs", symbol: "SERVER" }],
-  }), "S&box: SERVER (.Server.cs) · excluded from the client compile");
+  }), "S&box: SERVER off");
 });
 
 test("path join stays inside the project directory", () => {

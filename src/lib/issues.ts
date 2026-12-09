@@ -1,3 +1,4 @@
+// Defines, file directives, and assembly references the compiler would reject.
 import { findNodeAtLocation, type Node, parseTree } from "jsonc-parser";
 import {
   assemblySimpleName,

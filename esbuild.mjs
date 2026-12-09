@@ -10,6 +10,8 @@ const context = await esbuild.context({
   format: "cjs",
   platform: "node",
   target: "node18",
+  // jsonc-parser's main file loads siblings at runtime. The module build can be bundled.
+  mainFields: ["module", "main"],
   sourcemap: true,
   logLevel: "info",
 });

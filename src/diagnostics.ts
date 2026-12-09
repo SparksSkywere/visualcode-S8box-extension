@@ -1,5 +1,7 @@
+// Problems on .sbproj files. C# diagnostics stay with the C# extension.
 import * as fs from "fs";
 import * as vscode from "vscode";
+import type { BaseLibraries } from "./baseLibraries";
 import { analyzeProject, type ProjectIssue } from "./lib/issues";
 import { resolveManagedDirectory } from "./managed";
 import type { ProjectIndex } from "./projectIndex";
@@ -9,9 +11,13 @@ export class ProjectDiagnostics implements vscode.Disposable {
   private readonly subscriptions: vscode.Disposable[] = [];
   private known = new Set<string>();
 
-  constructor(private readonly index: ProjectIndex) {
+  constructor(
+    private readonly index: ProjectIndex,
+    libraries: BaseLibraries,
+  ) {
     this.subscriptions.push(this.collection);
     this.subscriptions.push(index.onDidChange(() => this.refresh()));
+    this.subscriptions.push(libraries.onDidChange(() => this.refresh()));
     this.subscriptions.push(vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("s8box.managedDirectory")) {
         this.refresh();
@@ -20,6 +26,11 @@ export class ProjectDiagnostics implements vscode.Disposable {
   }
 
   refresh(): void {
+    if (this.index.projects.length === 0) {
+      this.collection.clear();
+      this.known.clear();
+      return;
+    }
     const next = new Set<string>();
     const managed = resolveManagedDirectory(vscode.workspace.getConfiguration("s8box").get<string>("managedDirectory", ""));
     for (const project of this.index.projects) {

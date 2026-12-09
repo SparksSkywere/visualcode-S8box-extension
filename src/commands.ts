@@ -1,6 +1,8 @@
+// Commands write the .sbproj. That is the file the compiler reads.
 import * as path from "path";
 import * as vscode from "vscode";
 import { findNodeAtLocation, parseTree } from "jsonc-parser";
+import type { BaseLibraries } from "./baseLibraries";
 import { updateGeneratedProjects } from "./csprojSync";
 import {
   type CompilerDraft,
@@ -16,11 +18,17 @@ import {
   transformCompiler,
   whitelistAllows,
 } from "./lib/project";
+import { isEngineAssembly } from "./lib/listings";
 import { isProjectNode } from "./nodes";
 import type { PassState } from "./passState";
 import type { LoadedProject, ProjectIndex } from "./projectIndex";
 
-export function registerCommands(context: vscode.ExtensionContext, index: ProjectIndex, passes: PassState): void {
+export function registerCommands(
+  context: vscode.ExtensionContext,
+  index: ProjectIndex,
+  passes: PassState,
+  libraries: BaseLibraries,
+): void {
   const register = (id: string, handler: (...args: unknown[]) => unknown) => {
     context.subscriptions.push(vscode.commands.registerCommand(id, handler));
   };
@@ -32,8 +40,8 @@ export function registerCommands(context: vscode.ExtensionContext, index: Projec
   register("s8box.addReplacementDirective", (arg) => addReplacement(index, arg));
   register("s8box.removeReplacementDirective", (arg) => removeReplacement(index, arg));
   register("s8box.addServerClientDirectives", (arg) => addStandardDirectives(index, arg));
-  register("s8box.addAssemblyReference", (arg) => addAssembly(index, passes, arg, false));
-  register("s8box.addAssemblyReferenceFromFile", (arg) => addAssembly(index, passes, arg, true));
+  register("s8box.addAssemblyReference", (arg) => addAssembly(index, passes, libraries, arg, false));
+  register("s8box.addAssemblyReferenceFromFile", (arg) => addAssembly(index, passes, libraries, arg, true));
   register("s8box.removeAssemblyReference", (arg) => removeAssembly(index, arg));
   register("s8box.wrapSelection", (arg) => wrapSelection(index, arg));
   register("s8box.revealInSbproj", (arg) => reveal(index, arg));
@@ -113,6 +121,18 @@ async function addReplacement(index: ProjectIndex, arg: unknown): Promise<void> 
   }
   const fileName = fileNameFrom(arg);
   const suggested = fileName ? suggestFileDirective(fileName) : undefined;
+  const choice = await vscode.window.showQuickPick([
+    { label: ".Server.cs", description: "SERVER", pattern: ".Server.cs", symbol: "SERVER" },
+    { label: ".Client.cs", description: "CLIENT", pattern: ".Client.cs", symbol: "CLIENT" },
+    { label: "Custom...", description: "", pattern: "", symbol: "" },
+  ], { title: "File directive" });
+  if (!choice) {
+    return;
+  }
+  if (choice.pattern) {
+    await storeReplacement(project, choice.pattern, choice.symbol);
+    return;
+  }
   const patternValue = await vscode.window.showInputBox({
     title: "File directive suffix",
     value: suggested?.pattern ?? fileName ?? ".Server.cs",
@@ -135,6 +155,10 @@ async function addReplacement(index: ProjectIndex, arg: unknown): Promise<void> 
     return;
   }
   const symbol = symbolValue.trim();
+  await storeReplacement(project, pattern, symbol);
+}
+
+async function storeReplacement(project: LoadedProject, pattern: string, symbol: string): Promise<void> {
   const current = project.parsed.replacementMap[pattern];
   if (current === symbol) {
     vscode.window.showInformationMessage(`${pattern} already wraps files in ${symbol}.`);
@@ -190,13 +214,24 @@ async function addStandardDirectives(index: ProjectIndex, arg: unknown): Promise
   });
 }
 
-async function addAssembly(index: ProjectIndex, passes: PassState, arg: unknown, fromFile: boolean): Promise<void> {
+async function addAssembly(
+  index: ProjectIndex,
+  passes: PassState,
+  libraries: BaseLibraries,
+  arg: unknown,
+  fromFile: boolean,
+): Promise<void> {
   const project = await resolveProject(index, arg);
   if (!project || !ensureShape(project, "assemblies")) {
     return;
   }
-  const incoming = fromFile ? await pickDlls() : await typeAssembly();
-  if (!incoming || incoming.length === 0) {
+  const picked = fromFile ? await pickDlls() : await typeAssembly();
+  if (!picked || picked.length === 0) {
+    return;
+  }
+  const incoming = picked.filter((reference) => !isEngineAssembly(reference, libraries.names()));
+  if (incoming.length === 0) {
+    vscode.window.showInformationMessage("Engine assemblies are already included.");
     return;
   }
   const changed = await editProject(project, (draft) => {

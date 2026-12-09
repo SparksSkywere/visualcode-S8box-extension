@@ -1,3 +1,5 @@
+// Metadata.Compiler in an .sbproj.
+// DefineConstants is semicolon-separated. Assembly names are stored without .dll.
 import * as path from "path";
 import {
   applyEdits,
@@ -10,8 +12,6 @@ import {
 } from "jsonc-parser";
 
 export type CompilePass = "server" | "client" | "all";
-
-export const PASS_SYMBOLS = ["SERVER", "CLIENT"] as const;
 
 export interface Replacement {
   pattern: string;
@@ -184,10 +184,7 @@ export function whitelistAllows(reference: string): boolean {
   return name.startsWith("Sandbox.") || name.startsWith("Facepunch.");
 }
 
-/**
- * Files to look for. `undefined` means a simple name cannot be checked
- * because the managed assemblies folder is unknown.
- */
+// undefined when a bare name cannot be checked because the managed folder is unknown.
 export function assemblyCandidates(reference: string, projectDir: string, managedDir: string | undefined): string[] | undefined {
   if (isPathReference(reference)) {
     const absolute = path.isAbsolute(reference) ? reference : path.resolve(projectDir, reference);
@@ -222,7 +219,7 @@ export function normalizePattern(pattern: string): string | undefined {
   return value;
 }
 
-/** Filename suffix match, which is how published projects use `.Server.cs`. */
+// Suffix match, same as .Server.cs in published projects.
 export function patternMatches(pattern: string, relativePath: string): boolean {
   const relative = relativePath.replace(/\\/g, "/").toLowerCase();
   const fileName = relative.slice(relative.lastIndexOf("/") + 1);
@@ -309,28 +306,17 @@ export function describeSymbol(symbol: string, defines: readonly string[], repla
   const wraps = replacements.filter((replacement) => replacement.symbol === symbol).map((replacement) => replacement.pattern);
 
   if (symbol === "SERVER") {
-    return defined
-      ? "SERVER is in DefineConstants, so it is defined for every compile, including the client. Leave it out and use a file directive or #if SERVER instead."
-      : "SERVER is defined while s&box compiles the server assembly.";
+    return defined ? "SERVER is set for both compiles." : "SERVER is the server compile.";
   }
   if (symbol === "CLIENT") {
-    return defined
-      ? "CLIENT is in DefineConstants, so it is defined for every compile, including the server. Leave it out and use #if CLIENT instead."
-      : "CLIENT is defined while s&box compiles the client assembly.";
+    return defined ? "CLIENT is set for both compiles." : "CLIENT is the client compile.";
   }
 
-  const parts: string[] = [];
-  parts.push(defined ? `${symbol} is in DefineConstants.` : `${symbol} is not in DefineConstants.`);
+  const parts = [defined ? symbol : `${symbol} is unset`];
   if (wraps.length > 0) {
-    parts.push(`Files ending in ${wraps.join(", ")} are wrapped in #if ${symbol}.`);
+    parts.push(wraps.join(", "));
   }
-  if (symbol === "SANDBOX" && !defined) {
-    parts.push("Game code normally defines SANDBOX.");
-  }
-  if (symbol === "DEBUG") {
-    parts.push("DEBUG is included by most local s&box projects and omitted from published release builds.");
-  }
-  return parts.join(" ");
+  return parts.join(" · ");
 }
 
 export function scriptLensLabel(args: {
@@ -340,19 +326,16 @@ export function scriptLensLabel(args: {
   wraps: readonly Replacement[];
 }): string {
   if (args.ignoredFolder) {
-    return `S&box: folder "${args.ignoredFolder}" is not compiled`;
+    return "S&box: not compiled";
   }
 
-  const wraps = args.wraps.map((wrap) => `${wrap.symbol} (${wrap.pattern})`).join(", ");
+  const wraps = args.wraps.map((wrap) => wrap.symbol).join(", ");
   if (args.pass !== "all" && args.wraps.length > 0) {
     const included = fileIsIncluded(args.wraps, activeSymbols(args.defines, args.pass));
-    const passName = args.pass === "server" ? "server" : "client";
-    return included
-      ? `S&box: ${wraps} · included in the ${passName} compile`
-      : `S&box: ${wraps} · excluded from the ${passName} compile`;
+    return included ? `S&box: ${wraps}` : `S&box: ${wraps} off`;
   }
   if (wraps) {
-    return `S&box: file directive ${wraps}`;
+    return `S&box: ${wraps}`;
   }
   if (args.defines.length > 0) {
     return `S&box: ${args.defines.join(", ")}`;
@@ -360,7 +343,7 @@ export function scriptLensLabel(args: {
   return "S&box: no define constants";
 }
 
-export function detectFormatting(text: string): FormattingOptions {
+function detectFormatting(text: string): FormattingOptions {
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const match = /\r?\n(\t+| +)/.exec(text);
   if (!match) {

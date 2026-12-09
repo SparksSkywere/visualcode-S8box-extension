@@ -1,3 +1,4 @@
+// Writes the compile pass into generated .csproj files. The s&box editor can overwrite them.
 import * as vscode from "vscode";
 import { syncCsprojText, intelliSenseReference } from "./lib/csproj";
 import { type CompilePass, normalizeAssemblyReference, parseProject } from "./lib/project";
@@ -62,17 +63,5 @@ export async function updateGeneratedProjects(project: LoadedProject, pass: Comp
     return;
   }
 
-  await restartLanguageServer();
   vscode.window.showInformationMessage(`Updated ${updated} generated project${updated === 1 ? "" : "s"} for the ${passLabel} compile.`);
-}
-
-async function restartLanguageServer(): Promise<void> {
-  const commands = await vscode.commands.getCommands(true);
-  if (commands.includes("dotnet.restartServer")) {
-    await vscode.commands.executeCommand("dotnet.restartServer");
-    return;
-  }
-  if (commands.includes("omnisharp.restart")) {
-    await vscode.commands.executeCommand("omnisharp.restart");
-  }
 }
