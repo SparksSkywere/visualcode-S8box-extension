@@ -1,15 +1,9 @@
 export interface LineSpan {
-  /** Inclusive 0-based line. */
   start: number;
-  /** Inclusive 0-based line. */
   end: number;
 }
 
-/**
- * Lines skipped by `#if` / `#elif` / `#else` / `#endif` for a set of defined symbols.
- * Directive lines stay visible so the branches can still be read.
- * An expression that does not parse is treated as active, so unknown syntax is not hidden.
- */
+// Lines inside an inactive #if. Directive lines stay visible. Unknown expressions stay active.
 export function inactiveLineSpans(source: string, symbols: ReadonlySet<string>): LineSpan[] {
   const lines = source.split(/\r?\n/);
   const stack: Frame[] = [];
@@ -64,7 +58,7 @@ export function inactiveLineSpans(source: string, symbols: ReadonlySet<string>):
   return mergeLines(inactive);
 }
 
-/** `undefined` when the expression is not a C# preprocessor expression. */
+// undefined when the expression is not a preprocessor expression.
 export function evaluatePreprocessor(expression: string, symbols: ReadonlySet<string>): boolean | undefined {
   const parser = new Parser(expression, symbols);
   const value = parser.parseOr();

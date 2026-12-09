@@ -1,6 +1,10 @@
+// Skips Assets and Exports. The live .sbproj sits next to Code and Editor.
 import * as path from "path";
 import * as vscode from "vscode";
 import { parseProject, type ParsedProject } from "./lib/project";
+
+const INCLUDE = "{**/.sbproj,**/*.sbproj}";
+const EXCLUDE = "{**/node_modules/**,**/.git/**,**/obj/**,**/bin/**,**/Assets/**,**/assets/**,**/Library/**,**/.vs/**,**/.sbox/**,**/Exports/**,**/exports/**}";
 
 export interface LoadedProject {
   uri: vscode.Uri;
@@ -91,21 +95,15 @@ export class ProjectIndex implements vscode.Disposable {
   }
 
   private async scan(): Promise<LoadedProject[]> {
-    const found = await Promise.all([
-      vscode.workspace.findFiles("**/.sbproj", null, 200),
-      vscode.workspace.findFiles("**/*.sbproj", null, 200),
-    ]);
+    const found = await vscode.workspace.findFiles(INCLUDE, EXCLUDE, 100);
     const uris = new Map<string, vscode.Uri>();
-    for (const uri of found.flat()) {
+    for (const uri of found) {
       if (uri.fsPath.endsWith(".sbproj")) {
         uris.set(uri.toString(), uri);
       }
     }
 
-    const projects: LoadedProject[] = [];
-    for (const uri of uris.values()) {
-      projects.push(await this.load(uri));
-    }
+    const projects = await Promise.all([...uris.values()].map((uri) => this.load(uri)));
     projects.sort((a, b) => a.parsed.title.localeCompare(b.parsed.title) || a.uri.fsPath.localeCompare(b.uri.fsPath));
     return projects;
   }

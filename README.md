@@ -19,9 +19,21 @@ In a C# file:
 
 The C# extension still fades `#if` regions using the generated `.csproj`. **S&box: Update Generated Projects for IntelliSense** writes the selected pass and your assembly references into those files. The s&box editor can overwrite them the next time it compiles; `.sbproj` stays the source of truth.
 
+## Navigation
+
+Go to Definition, Find All References, Peek, and opening a type from `Sandbox.*.dll` stay with the C# extension, the same commands Visual Studio uses. This extension does not provide a second language server and does not restart the C# one.
+
+s&box scripts have to remain part of the generated `.csproj`. The C# extension's file-based programs feature (`dotnet run app.cs`) otherwise takes a script for itself, and definition and library lookup stop seeing the Sandbox assemblies. In an s&box workspace this extension turns that feature off. Set **S&box: Keep Scripts In C# Project** to false to leave the C# setting alone.
+
+## Namespaces
+
+s&box sets `RootNamespace` to `Sandbox`. Game scripts use their own namespaces, so the C# extension reports IDE0130, "namespace does not match folder structure", on files that do not follow that root. This extension adds a marked block to the project's `.editorconfig` that turns that diagnostic off. Set **S&box: Suppress Namespace Mismatch** to false to leave the file alone.
+
 ## Assembly references
 
-`Metadata.Compiler.AssemblyReferences` lists non-package assemblies by name (`Sandbox.Menu`) or by path without `.dll` (`C:/libs/SharpHook`). While the whitelist is on, only `Sandbox.*` and `Facepunch.*` are compiled. Set `Compiler.Whitelist` to false for a standalone or tool project. That package cannot be published.
+`Sandbox.*` and `Facepunch.*` assemblies come from the s&box install. They are listed once under **Engine**, and they are not shown under a project or written to the `.sbproj`.
+
+`Metadata.Compiler.AssemblyReferences` is the project list: extra assemblies by name or by path without `.dll` (`C:/libs/SharpHook`). While the whitelist is on, only `Sandbox.*` and `Facepunch.*` are compiled. Set `Compiler.Whitelist` to false for a standalone or tool project. That package cannot be published.
 
 Add references from the S&box sidebar, or with **S&box: Add Assembly Reference** and **S&box: Add Assembly Reference from DLL**. The DLL picker stores the path without the extension. Problems in the `.sbproj` show up in the Problems panel.
 
@@ -38,7 +50,7 @@ The S&box activity-bar view lists define constants, file directives, and assembl
 
 ## Build
 
-`npm test` compiles the extension and runs the unit tests. `npm run package` writes `s8box-support-0.1.0.vsix`. Install that file in VS Code or Cursor with **Extensions: Install from VSIX**.
+`npm test` compiles the extension and runs the unit tests. `npm run package` writes a `.vsix`. Install that file in VS Code or Cursor with **Extensions: Install from VSIX**.
 
 Publishing to the Marketplace needs a publisher account that matches `"publisher"` in `package.json` (`sparks`) and a Personal Access Token. Create the publisher at [marketplace.visualstudio.com/manage](https://marketplace.visualstudio.com/manage), then:
 

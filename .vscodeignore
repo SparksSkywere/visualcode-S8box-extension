@@ -6,7 +6,6 @@ out/test/**
 **/*.ts
 **/*.vsix
 esbuild.mjs
-media/write-icon.mjs
 tsconfig.json
 .gitignore
 .vscode/**

@@ -1,3 +1,4 @@
+// Server, client, or both. The directive tint follows this.
 import * as vscode from "vscode";
 import type { CompilePass } from "./lib/project";
 import type { ProjectIndex } from "./projectIndex";
@@ -49,7 +50,7 @@ export class PassState implements vscode.Disposable {
     }
     const label = this.pass === "server" ? "Server" : this.pass === "client" ? "Client" : "All branches";
     this.status.text = `S&box: ${label}`;
-    this.status.tooltip = "Symbols used to read #if SERVER and #if CLIENT. Click to change the pass. Run S&box: Update Generated Projects for IntelliSense to push that pass into a generated .csproj.";
+    this.status.tooltip = "Compile pass";
     this.status.show();
   }
 }

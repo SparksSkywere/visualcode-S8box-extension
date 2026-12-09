@@ -1,14 +1,17 @@
+// Sidebar for compiler settings. Scripts and assets are not listed.
 import * as vscode from "vscode";
+import type { BaseLibraries } from "./baseLibraries";
+import { defineEntries, directiveEntries, engineAssemblyEntries, projectAssemblyEntries } from "./lib/listings";
 import { isPassSymbol } from "./lib/project";
-import { type ProjectNode } from "./nodes";
+import { ENGINE_NODE_URI, type ProjectNode } from "./nodes";
 import type { LoadedProject, ProjectIndex } from "./projectIndex";
 
 export class ProjectTree implements vscode.Disposable {
   private readonly provider: ProjectTreeProvider;
   private readonly view: vscode.TreeView<ProjectNode>;
 
-  constructor(index: ProjectIndex) {
-    this.provider = new ProjectTreeProvider(index);
+  constructor(index: ProjectIndex, libraries: BaseLibraries) {
+    this.provider = new ProjectTreeProvider(index, libraries);
     this.view = vscode.window.createTreeView("s8box.projects", { treeDataProvider: this.provider, showCollapseAll: true });
   }
 
@@ -23,24 +26,34 @@ class ProjectTreeProvider implements vscode.TreeDataProvider<ProjectNode>, vscod
   readonly onDidChangeTreeData = this.emitter.event;
   private readonly subscription: vscode.Disposable;
 
-  constructor(private readonly index: ProjectIndex) {
-    this.subscription = index.onDidChange(() => this.emitter.fire(undefined));
+  constructor(
+    private readonly index: ProjectIndex,
+    private readonly libraries: BaseLibraries,
+  ) {
+    this.subscription = vscode.Disposable.from(
+      index.onDidChange(() => this.emitter.fire(undefined)),
+      libraries.onDidChange(() => this.emitter.fire(undefined)),
+    );
   }
 
   getTreeItem(element: ProjectNode): vscode.TreeItem {
     const project = this.index.projectByUri(element.uri);
     const item = new vscode.TreeItem(labelFor(element, project));
     item.id = nodeId(element);
-    item.contextValue = element.kind;
+    item.contextValue = "builtin" in element && element.builtin ? "builtin" : element.kind;
     item.description = descriptionFor(element, project);
     item.tooltip = tooltipFor(element, project);
     item.iconPath = iconFor(element);
 
-    if (element.kind === "project" || element.kind === "defineGroup" || element.kind === "assemblyGroup" || element.kind === "replacementGroup") {
+    if (element.kind === "engineGroup") {
+      item.collapsibleState = vscode.TreeItemCollapsibleState.Collapsed;
+    } else if (element.kind === "project" || element.kind.endsWith("Group")) {
       item.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
     } else {
       item.collapsibleState = vscode.TreeItemCollapsibleState.None;
-      item.command = { command: "s8box.revealInSbproj", title: "Open in .sbproj", arguments: [element] };
+      if (!("builtin" in element && element.builtin)) {
+        item.command = { command: "s8box.revealInSbproj", title: "Open in .sbproj", arguments: [element] };
+      }
     }
 
     if (element.kind === "project" && project) {
@@ -51,7 +64,22 @@ class ProjectTreeProvider implements vscode.TreeDataProvider<ProjectNode>, vscod
 
   getChildren(element?: ProjectNode): ProjectNode[] {
     if (!element) {
-      return this.index.projects.map((project) => ({ kind: "project", uri: project.uri.toString() }));
+      const roots: ProjectNode[] = [];
+      if (this.libraries.names().length > 0) {
+        roots.push({ kind: "engineGroup", uri: ENGINE_NODE_URI });
+      }
+      for (const project of this.index.projects) {
+        roots.push({ kind: "project", uri: project.uri.toString() });
+      }
+      return roots;
+    }
+    if (element.kind === "engineGroup") {
+      return engineAssemblyEntries(this.libraries.names()).map((entry) => ({
+        kind: "assembly" as const,
+        uri: element.uri,
+        reference: entry.reference,
+        builtin: true,
+      }));
     }
     const project = this.index.projectByUri(element.uri);
     if (!project) {
@@ -65,16 +93,27 @@ class ProjectTreeProvider implements vscode.TreeDataProvider<ProjectNode>, vscod
           { kind: "assemblyGroup", uri: element.uri },
         ];
       case "defineGroup":
-        return project.parsed.defines.map((symbol) => ({ kind: "define", uri: element.uri, symbol }));
-      case "replacementGroup":
-        return project.parsed.replacements.map((replacement) => ({
-          kind: "replacement",
+        return defineEntries(project.parsed.definesRaw, project.parsed.defines).map((entry) => ({
+          kind: "define" as const,
           uri: element.uri,
-          pattern: replacement.pattern,
-          symbol: replacement.symbol,
+          symbol: entry.symbol,
+          builtin: entry.builtin,
+        }));
+      case "replacementGroup":
+        return directiveEntries(project.parsed.replacements).map((entry) => ({
+          kind: "replacement" as const,
+          uri: element.uri,
+          pattern: entry.pattern,
+          symbol: entry.symbol,
+          builtin: entry.builtin,
         }));
       case "assemblyGroup":
-        return project.parsed.assemblies.map((reference) => ({ kind: "assembly", uri: element.uri, reference }));
+        return projectAssemblyEntries(project.parsed.assemblies, this.libraries.names()).map((entry) => ({
+          kind: "assembly" as const,
+          uri: element.uri,
+          reference: entry.reference,
+          builtin: false,
+        }));
       default:
         return [];
     }
@@ -96,12 +135,14 @@ function labelFor(element: ProjectNode, project: LoadedProject | undefined): str
       return "File directives";
     case "assemblyGroup":
       return "Assembly references";
+    case "engineGroup":
+      return "Engine";
     case "define":
       return element.symbol;
     case "assembly":
       return element.reference;
     case "replacement":
-      return element.pattern;
+      return element.pattern || element.symbol;
   }
 }
 
@@ -112,7 +153,9 @@ function descriptionFor(element: ProjectNode, project: LoadedProject | undefined
     case "defineGroup":
       return project && !project.parsed.definesAreValid ? "invalid" : undefined;
     case "replacement":
-      return element.symbol;
+      return element.pattern ? element.symbol : undefined;
+    case "engineGroup":
+      return "s&box install";
     case "assemblyGroup":
       return project?.parsed.whitelist === false ? "whitelist off" : undefined;
     default:
@@ -127,8 +170,8 @@ function tooltipFor(element: ProjectNode, project: LoadedProject | undefined): s
   if (element.kind === "define" && isPassSymbol(element.symbol)) {
     return `${element.symbol} is normally supplied by the compiler for one pass only.`;
   }
-  if (element.kind === "replacement") {
-    return `Files ending in ${element.pattern} are wrapped in #if ${element.symbol}.`;
+  if (element.kind === "replacement" && element.pattern) {
+    return `${element.pattern} → ${element.symbol}`;
   }
   if (element.kind === "assembly") {
     return element.reference;
@@ -145,6 +188,7 @@ function iconFor(element: ProjectNode): vscode.ThemeIcon {
     case "replacementGroup":
       return new vscode.ThemeIcon("file-code");
     case "assemblyGroup":
+    case "engineGroup":
       return new vscode.ThemeIcon("library");
     case "define":
       return new vscode.ThemeIcon(isPassSymbol(element.symbol) ? "warning" : "symbol-constant");
@@ -157,12 +201,9 @@ function iconFor(element: ProjectNode): vscode.ThemeIcon {
 
 function whitelistText(project: LoadedProject): string {
   if (project.parsed.whitelist === false) {
-    return "Whitelist is off. Assembly references are compiled, and the package cannot be published.";
+    return "Whitelist off";
   }
-  if (project.parsed.whitelist === true) {
-    return "Whitelist is on. Only Sandbox.* and Facepunch.* assembly references are compiled.";
-  }
-  return "Whitelist is not set, so the package stays sandboxed. Set Compiler.Whitelist to false before referencing other assemblies.";
+  return "Whitelist on";
 }
 
 function nodeId(element: ProjectNode): string {
@@ -172,7 +213,7 @@ function nodeId(element: ProjectNode): string {
     case "assembly":
       return `${element.uri}::assembly::${element.reference}`;
     case "replacement":
-      return `${element.uri}::replacement::${element.pattern}`;
+      return `${element.uri}::replacement::${element.pattern}::${element.symbol}`;
     default:
       return `${element.uri}::${element.kind}`;
   }

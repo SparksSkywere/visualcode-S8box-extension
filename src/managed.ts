@@ -2,7 +2,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 
-/** Best-effort location of `sbox/bin/managed`. */
+// sbox/bin/managed from the setting, then SBOX_MANAGED or SBOX, then a Steam install.
 export function resolveManagedDirectory(configured: string): string | undefined {
   const trimmed = configured.trim();
   if (trimmed && fs.existsSync(trimmed)) {
@@ -16,7 +16,6 @@ export function resolveManagedDirectory(configured: string): string | undefined 
     path.join(os.homedir(), "sbox", "bin", "managed"),
     process.env.ProgramFiles ? path.join(process.env.ProgramFiles, "sbox", "bin", "managed") : undefined,
     programFilesX86 ? path.join(programFilesX86, "Steam", "steamapps", "common", "sbox", "bin", "managed") : undefined,
-    "C:\\Program Files (x86)\\Steam\\steamapps\\common\\sbox\\bin\\managed",
   ];
 
   for (const guess of guesses) {

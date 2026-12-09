@@ -1,3 +1,5 @@
+// Patches a generated .csproj for one compile pass.
+// DefineConstants changes only when it already contains SANDBOX. References go in a marked ItemGroup.
 import * as path from "path";
 import {
   type CompilePass,
@@ -27,10 +29,6 @@ export function intelliSenseReference(reference: string, projectDir: string, man
   return { include };
 }
 
-/**
- * Merges s&box define constants and the selected pass into one `DefineConstants` element,
- * and replaces the marked assembly-reference group.
- */
 export function syncCsprojText(
   xml: string,
   defines: readonly string[],
