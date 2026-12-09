@@ -50,4 +50,4 @@ The S&box activity-bar view lists define constants, file directives, and assembl
 
 ## Build
 
-Run `.\build.ps1`. It runs the tests and writes the `.vsix` into `Dist`. Install that file in VS Code or Cursor with **Extensions: Install from VSIX**.
+Run `.\build.ps1`. It runs the tests and writes the `.vsix` into `Dist`. Install that file in VS Code.
