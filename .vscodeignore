@@ -6,6 +6,8 @@ out/test/**
 **/*.ts
 **/*.vsix
 esbuild.mjs
+build.ps1
+Dist/**
 tsconfig.json
 .gitignore
 .vscode/**

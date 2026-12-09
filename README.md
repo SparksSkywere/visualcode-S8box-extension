@@ -50,13 +50,4 @@ The S&box activity-bar view lists define constants, file directives, and assembl
 
 ## Build
 
-`npm test` compiles the extension and runs the unit tests. `npm run package` writes a `.vsix`. Install that file in VS Code or Cursor with **Extensions: Install from VSIX**.
-
-Publishing to the Marketplace needs a publisher account that matches `"publisher"` in `package.json` (`sparks`) and a Personal Access Token. Create the publisher at [marketplace.visualstudio.com/manage](https://marketplace.visualstudio.com/manage), then:
-
-```bash
-npx vsce login sparks
-npm run publish
-```
-
-GitHub Actions runs the tests on every push. Publishing a GitHub Release also uploads the `.vsix` and, when the `VSCE_PAT` repository secret is set, publishes that version to the Marketplace.
+Run `.\build.ps1`. It runs the tests and writes the `.vsix` into `Dist`. Install that file in VS Code or Cursor with **Extensions: Install from VSIX**.
