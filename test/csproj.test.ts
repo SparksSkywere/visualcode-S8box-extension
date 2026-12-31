@@ -37,6 +37,14 @@ test("sync writes the pass symbol and a marked reference group", () => {
   assert.match(twice, /Npgsql\.dll/);
 });
 
+test("sync can also write library compile items", () => {
+  const next = syncCsprojText(csproj, ["SANDBOX"], "all", [], [
+    { include: "../Libraries/ReadyLib/Code/Widget.cs", link: "Libraries/ReadyLib/Code/Widget.cs" },
+  ]);
+  assert.match(next, /s8box:libraries/);
+  assert.match(next, /<Link>Libraries\/ReadyLib\/Code\/Widget\.cs<\/Link>/);
+});
+
 test("an empty reference list removes the marked group", () => {
   const withGroup = syncCsprojText(csproj, ["SANDBOX"], "all", [{ include: "Npgsql" }]);
   const cleared = syncCsprojText(withGroup, ["SANDBOX"], "all", []);

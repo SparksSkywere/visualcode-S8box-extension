@@ -6,6 +6,8 @@ export type ProjectNode =
   | { kind: "defineGroup"; uri: string }
   | { kind: "define"; uri: string; symbol: string; builtin?: boolean }
   | { kind: "assemblyGroup"; uri: string }
+  | { kind: "libraryGroup"; uri: string }
+  | { kind: "library"; uri: string; name: string; directory: string; status: string }
   | { kind: "engineGroup"; uri: string }
   | { kind: "assembly"; uri: string; reference: string; builtin?: boolean }
   | { kind: "replacementGroup"; uri: string }
@@ -20,6 +22,8 @@ export function isProjectNode(value: unknown): value is ProjectNode {
     || kind === "defineGroup"
     || kind === "define"
     || kind === "assemblyGroup"
+    || kind === "libraryGroup"
+    || kind === "library"
     || kind === "engineGroup"
     || kind === "assembly"
     || kind === "replacementGroup"

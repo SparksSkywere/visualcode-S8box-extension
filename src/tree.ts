@@ -1,6 +1,8 @@
 // Sidebar for compiler settings. Scripts and assets are not listed.
 import * as vscode from "vscode";
+import type { ActiveFileContext } from "./activeFile";
 import type { BaseLibraries } from "./baseLibraries";
+import { discoverLibraries, librariesForFile } from "./lib/libraries";
 import { defineEntries, directiveEntries, engineAssemblyEntries, projectAssemblyEntries } from "./lib/listings";
 import { isPassSymbol } from "./lib/project";
 import { ENGINE_NODE_URI, type ProjectNode } from "./nodes";
@@ -10,8 +12,8 @@ export class ProjectTree implements vscode.Disposable {
   private readonly provider: ProjectTreeProvider;
   private readonly view: vscode.TreeView<ProjectNode>;
 
-  constructor(index: ProjectIndex, libraries: BaseLibraries) {
-    this.provider = new ProjectTreeProvider(index, libraries);
+  constructor(index: ProjectIndex, libraries: BaseLibraries, active: ActiveFileContext) {
+    this.provider = new ProjectTreeProvider(index, libraries, active);
     this.view = vscode.window.createTreeView("s8box.projects", { treeDataProvider: this.provider, showCollapseAll: true });
   }
 
@@ -29,10 +31,12 @@ class ProjectTreeProvider implements vscode.TreeDataProvider<ProjectNode>, vscod
   constructor(
     private readonly index: ProjectIndex,
     private readonly libraries: BaseLibraries,
+    private readonly active: ActiveFileContext,
   ) {
     this.subscription = vscode.Disposable.from(
       index.onDidChange(() => this.emitter.fire(undefined)),
       libraries.onDidChange(() => this.emitter.fire(undefined)),
+      active.onDidChange(() => this.emitter.fire(undefined)),
     );
   }
 
@@ -41,7 +45,7 @@ class ProjectTreeProvider implements vscode.TreeDataProvider<ProjectNode>, vscod
     const item = new vscode.TreeItem(labelFor(element, project));
     item.id = nodeId(element);
     item.contextValue = "builtin" in element && element.builtin ? "builtin" : element.kind;
-    item.description = descriptionFor(element, project);
+    item.description = descriptionFor(element, project, element.kind === "libraryGroup" && project ? this.librariesFor(project).length : undefined);
     item.tooltip = tooltipFor(element, project);
     item.iconPath = iconFor(element);
 
@@ -51,7 +55,10 @@ class ProjectTreeProvider implements vscode.TreeDataProvider<ProjectNode>, vscod
       item.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
     } else {
       item.collapsibleState = vscode.TreeItemCollapsibleState.None;
-      if (!("builtin" in element && element.builtin)) {
+      if (element.kind === "library") {
+        item.command = { command: "s8box.revealLibrary", title: "Open Library Folder", arguments: [element] };
+        item.resourceUri = vscode.Uri.file(element.directory);
+      } else if (!("builtin" in element && element.builtin)) {
         item.command = { command: "s8box.revealInSbproj", title: "Open in .sbproj", arguments: [element] };
       }
     }
@@ -68,7 +75,7 @@ class ProjectTreeProvider implements vscode.TreeDataProvider<ProjectNode>, vscod
       if (this.libraries.names().length > 0) {
         roots.push({ kind: "engineGroup", uri: ENGINE_NODE_URI });
       }
-      for (const project of this.index.projects) {
+      for (const project of this.visibleProjects()) {
         roots.push({ kind: "project", uri: project.uri.toString() });
       }
       return roots;
@@ -90,8 +97,17 @@ class ProjectTreeProvider implements vscode.TreeDataProvider<ProjectNode>, vscod
         return [
           { kind: "defineGroup", uri: element.uri },
           { kind: "replacementGroup", uri: element.uri },
+          { kind: "libraryGroup", uri: element.uri },
           { kind: "assemblyGroup", uri: element.uri },
         ];
+      case "libraryGroup":
+        return this.librariesFor(project).map((library) => ({
+          kind: "library" as const,
+          uri: element.uri,
+          name: library.name,
+          directory: library.directory,
+          status: library.status,
+        }));
       case "defineGroup":
         return defineEntries(project.parsed.definesRaw, project.parsed.defines).map((entry) => ({
           kind: "define" as const,
@@ -123,6 +139,23 @@ class ProjectTreeProvider implements vscode.TreeDataProvider<ProjectNode>, vscod
     this.subscription.dispose();
     this.emitter.dispose();
   }
+
+  private visibleProjects(): readonly LoadedProject[] {
+    const script = this.active.script;
+    if (!script) {
+      return this.index.projects;
+    }
+    return this.index.projects.filter((project) => project.uri.toString() === script.project.uri.toString());
+  }
+
+  private librariesFor(project: LoadedProject) {
+    const libraries = discoverLibraries(project.directory);
+    const script = this.active.script;
+    if (!script || script.project.uri.toString() !== project.uri.toString()) {
+      return libraries;
+    }
+    return librariesForFile(libraries, script.usings, script.uri.fsPath);
+  }
 }
 
 function labelFor(element: ProjectNode, project: LoadedProject | undefined): string {
@@ -135,6 +168,10 @@ function labelFor(element: ProjectNode, project: LoadedProject | undefined): str
       return "File directives";
     case "assemblyGroup":
       return "Assembly references";
+    case "libraryGroup":
+      return "Libraries";
+    case "library":
+      return element.name;
     case "engineGroup":
       return "Engine";
     case "define":
@@ -146,7 +183,7 @@ function labelFor(element: ProjectNode, project: LoadedProject | undefined): str
   }
 }
 
-function descriptionFor(element: ProjectNode, project: LoadedProject | undefined): string | undefined {
+function descriptionFor(element: ProjectNode, project: LoadedProject | undefined, libraryCount?: number): string | undefined {
   switch (element.kind) {
     case "project":
       return project ? vscode.workspace.asRelativePath(project.uri) : undefined;
@@ -158,6 +195,10 @@ function descriptionFor(element: ProjectNode, project: LoadedProject | undefined
       return "s&box install";
     case "assemblyGroup":
       return project?.parsed.whitelist === false ? "whitelist off" : undefined;
+    case "libraryGroup":
+      return libraryCount === undefined ? undefined : libraryCount === 0 ? "none" : String(libraryCount);
+    case "library":
+      return element.status === "ready" ? undefined : element.status === "missing-project" ? "no .sbproj" : "multiple .sbproj";
     default:
       return undefined;
   }
@@ -176,6 +217,15 @@ function tooltipFor(element: ProjectNode, project: LoadedProject | undefined): s
   if (element.kind === "assembly") {
     return element.reference;
   }
+  if (element.kind === "library") {
+    if (element.status === "missing-project") {
+      return `${element.directory}\nThis folder is skipped by the s&box compiler until it contains exactly one .sbproj.`;
+    }
+    if (element.status === "multiple-projects") {
+      return `${element.directory}\nThis folder has more than one .sbproj, so the compiler skips it.`;
+    }
+    return element.directory;
+  }
   return undefined;
 }
 
@@ -188,8 +238,11 @@ function iconFor(element: ProjectNode): vscode.ThemeIcon {
     case "replacementGroup":
       return new vscode.ThemeIcon("file-code");
     case "assemblyGroup":
+    case "libraryGroup":
     case "engineGroup":
       return new vscode.ThemeIcon("library");
+    case "library":
+      return new vscode.ThemeIcon(element.status === "ready" ? "library" : "warning");
     case "define":
       return new vscode.ThemeIcon(isPassSymbol(element.symbol) ? "warning" : "symbol-constant");
     case "assembly":
@@ -212,6 +265,8 @@ function nodeId(element: ProjectNode): string {
       return `${element.uri}::define::${element.symbol}`;
     case "assembly":
       return `${element.uri}::assembly::${element.reference}`;
+    case "library":
+      return `${element.uri}::library::${element.directory}`;
     case "replacement":
       return `${element.uri}::replacement::${element.pattern}::${element.symbol}`;
     default:

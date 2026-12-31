@@ -34,6 +34,7 @@ const game = `{
 test("parses compiler settings from Metadata", () => {
   const project = parseProject(game);
   assert.equal(project.title, "Example");
+  assert.equal(project.type, "game");
   assert.deepEqual(project.defines, ["SANDBOX", "ADDON", "DEBUG"]);
   assert.deepEqual(project.replacements, [{ pattern: ".Server.cs", symbol: "SERVER" }]);
   assert.deepEqual(project.ignoreFolders, ["editor", "unittest"]);

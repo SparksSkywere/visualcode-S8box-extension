@@ -1,6 +1,8 @@
 // Writes the compile pass into generated .csproj files. The s&box editor can overwrite them.
 import * as vscode from "vscode";
+import { syncFrameworkTargets } from "./frameworkTarget";
 import { syncCsprojText, intelliSenseReference } from "./lib/csproj";
+import { syncLibraryProjects } from "./librarySync";
 import { type CompilePass, normalizeAssemblyReference, parseProject } from "./lib/project";
 import { resolveManagedDirectory } from "./managed";
 import type { LoadedProject } from "./projectIndex";
@@ -57,6 +59,9 @@ export async function updateGeneratedProjects(project: LoadedProject, pass: Comp
     await document.save();
     updated++;
   }
+
+  updated += await syncLibraryProjects(project);
+  updated += await syncFrameworkTargets({ projects: [project] });
 
   if (updated === 0) {
     vscode.window.showWarningMessage("No generated .csproj with SANDBOX defines was found. Compile the project in the s&box editor once so it writes Code/.csproj.");

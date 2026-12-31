@@ -1,10 +1,12 @@
 // Skips Assets and Exports. The live .sbproj sits next to Code and Editor.
+// Library folders stay in the scan so a library .sbproj is listed.
+import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
 import { parseProject, type ParsedProject } from "./lib/project";
 
 const INCLUDE = "{**/.sbproj,**/*.sbproj}";
-const EXCLUDE = "{**/node_modules/**,**/.git/**,**/obj/**,**/bin/**,**/Assets/**,**/assets/**,**/Library/**,**/.vs/**,**/.sbox/**,**/Exports/**,**/exports/**}";
+const EXCLUDE = "{**/node_modules/**,**/.git/**,**/obj/**,**/bin/**,**/Assets/**,**/assets/**,**/.vs/**,**/.sbox/**,**/Exports/**,**/exports/**}";
 
 export interface LoadedProject {
   uri: vscode.Uri;
@@ -17,6 +19,8 @@ export class ProjectIndex implements vscode.Disposable {
   private readonly emitter = new vscode.EventEmitter<void>();
   private readonly watchers: vscode.FileSystemWatcher[];
   private readonly subscriptions: vscode.Disposable[] = [];
+  private libraryWatchers: vscode.Disposable[] = [];
+  private libraryWatchersKey = "";
   private items: LoadedProject[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
   private generation = 0;
@@ -71,6 +75,9 @@ export class ProjectIndex implements vscode.Disposable {
       return;
     }
     this.items = projects;
+    if (!sameDirectories(this.libraryWatchersKey, projects)) {
+      this.rewatchLibraries(projects);
+    }
     await vscode.commands.executeCommand("setContext", "s8box.hasProject", projects.length > 0);
     this.emitter.fire();
   }
@@ -82,6 +89,30 @@ export class ProjectIndex implements vscode.Disposable {
     this.emitter.dispose();
     for (const subscription of this.subscriptions) {
       subscription.dispose();
+    }
+    for (const watcher of this.libraryWatchers) {
+      watcher.dispose();
+    }
+  }
+
+  private rewatchLibraries(projects: readonly LoadedProject[]): void {
+    for (const watcher of this.libraryWatchers) {
+      watcher.dispose();
+    }
+    this.libraryWatchers = [];
+    this.libraryWatchersKey = projects.map((project) => project.directory).sort().join("|");
+    for (const project of projects) {
+      for (const name of ["Libraries", "Library"]) {
+        const directory = path.join(project.directory, name);
+        if (!fsExists(directory)) {
+          continue;
+        }
+        const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(directory, "**/*"));
+        watcher.onDidCreate(() => this.schedule());
+        watcher.onDidChange(() => this.schedule());
+        watcher.onDidDelete(() => this.schedule());
+        this.libraryWatchers.push(watcher);
+      }
     }
   }
 
@@ -121,5 +152,17 @@ export class ProjectIndex implements vscode.Disposable {
       parsed.title = path.basename(uri.fsPath);
       return { uri, directory, text: "", parsed };
     }
+  }
+}
+
+function sameDirectories(key: string, projects: readonly LoadedProject[]): boolean {
+  return key === projects.map((project) => project.directory).sort().join("|");
+}
+
+function fsExists(directory: string): boolean {
+  try {
+    return fs.statSync(directory).isDirectory();
+  } catch {
+    return false;
   }
 }

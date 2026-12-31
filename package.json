@@ -2,7 +2,7 @@
   "name": "s8box-support",
   "displayName": "S&box Support",
   "description": "Define constants, file directives, and assembly references for S&box scripts.",
-  "version": "0.1.9",
+  "version": "0.1.13",
   "publisher": "SkywereIndustries",
   "license": "GPL-3.0-only",
   "repository": {
@@ -140,6 +140,18 @@
         "command": "s8box.updateGeneratedProjects",
         "title": "Update Generated Projects for IntelliSense",
         "icon": "$(sync)",
+        "category": "S&box"
+      },
+      {
+        "command": "s8box.revealLibrary",
+        "title": "Open Library Folder",
+        "icon": "$(folder-library)",
+        "category": "S&box"
+      },
+      {
+        "command": "s8box.installDotnetSdk",
+        "title": "Install Matching .NET SDK",
+        "icon": "$(cloud-download)",
         "category": "S&box"
       }
     ],
@@ -298,7 +310,17 @@
         "s8box.managedDirectory": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Folder of engine assemblies, usually `sbox/bin/managed`. Used to check names such as `Sandbox.Menu` and to write HintPaths for IntelliSense. Leave empty to auto-detect."
+          "markdownDescription": "Folder of engine assemblies, usually `sbox/bin/managed`. Used to check names such as `Sandbox.Menu` and to write HintPaths for IntelliSense. Leave empty to auto-detect, including `FACEPUNCH_ENGINE`."
+        },
+        "s8box.includeLibrarySources": {
+          "type": "boolean",
+          "default": true,
+          "description": "Add source files from Libraries folders that the open file uses to the generated .csproj. The set updates when another file is opened. Files already present in Code or Editor are left alone."
+        },
+        "s8box.dotnetPath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Folder or `dotnet` executable for the .NET SDK that should load generated s&box projects. Leave empty to auto-detect on this computer, including a user install in `~/.dotnet` and a sidecar install that is not on PATH."
         }
       }
     }

@@ -3,6 +3,7 @@ import * as path from "path";
 import * as vscode from "vscode";
 import { findNodeAtLocation, parseTree } from "jsonc-parser";
 import type { BaseLibraries } from "./baseLibraries";
+import { installMatchingSdk } from "./csharpHost";
 import { updateGeneratedProjects } from "./csprojSync";
 import {
   type CompilerDraft,
@@ -47,6 +48,8 @@ export function registerCommands(
   register("s8box.revealInSbproj", (arg) => reveal(index, arg));
   register("s8box.setManagedDirectory", () => chooseManagedDirectory());
   register("s8box.updateGeneratedProjects", (arg) => updateFromCommand(index, passes, arg));
+  register("s8box.revealLibrary", (arg) => revealLibrary(arg));
+  register("s8box.installDotnetSdk", () => installMatchingSdk(index));
 }
 
 async function pickPass(passes: PassState): Promise<void> {
@@ -308,6 +311,14 @@ async function wrapSelection(index: ProjectIndex, _arg: unknown): Promise<void> 
     symbol = typed.trim();
   }
   await wrapEditorSelection(editor, symbol);
+}
+
+async function revealLibrary(arg: unknown): Promise<void> {
+  if (!isProjectNode(arg) || arg.kind !== "library") {
+    return;
+  }
+  const uri = vscode.Uri.file(arg.directory);
+  await vscode.commands.executeCommand("revealInExplorer", uri);
 }
 
 async function reveal(index: ProjectIndex, arg: unknown): Promise<void> {

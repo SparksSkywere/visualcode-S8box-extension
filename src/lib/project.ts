@@ -29,6 +29,7 @@ export interface ParsedProject {
   compilerPath: (string | number)[];
   compilerFound: boolean;
   title: string;
+  type: string;
   definesRaw: string | undefined;
   definesAreValid: boolean;
   defines: string[];
@@ -82,6 +83,7 @@ export function parseProject(text: string): ParsedProject {
     compilerPath: located.path,
     compilerFound: located.found,
     title: readTitle(record),
+    type: readType(record),
     definesRaw: defines.raw,
     definesAreValid: defines.valid,
     defines: defines.symbols,
@@ -384,6 +386,7 @@ function emptyProject(errors: TextSpan[]): ParsedProject {
     compilerPath: ["Metadata", "Compiler"],
     compilerFound: false,
     title: "S&box project",
+    type: "",
     definesRaw: undefined,
     definesAreValid: true,
     defines: [],
@@ -398,6 +401,10 @@ function emptyProject(errors: TextSpan[]): ParsedProject {
     whitelistIsValid: true,
     hasDistinctAssemblyReferences: false,
   };
+}
+
+function readType(root: Record<string, unknown>): string {
+  return typeof root.Type === "string" ? root.Type.trim() : "";
 }
 
 function readTitle(root: Record<string, unknown>): string {
